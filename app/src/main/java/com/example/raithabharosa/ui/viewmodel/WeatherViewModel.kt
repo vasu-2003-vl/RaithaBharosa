@@ -1,49 +1,53 @@
 package com.example.raithabharosa.ui.viewmodel
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.raithabharosa.data.model.WeatherData
-import com.example.raithabharosa.data.remote.RetrofitInstance
+import com.example.raithabharosa.data.api.RetrofitInstance
 import kotlinx.coroutines.launch
 
-class WeatherViewModel : ViewModel() {
-    private val _weatherState = mutableStateOf<WeatherUiState>(WeatherUiState.Loading)
-    val weatherState: State<WeatherUiState> = _weatherState
-
-    init {
-        fetchWeatherData()
-    }
-
-    fun fetchWeatherData() {
-        viewModelScope.launch {
-            _weatherState.value = WeatherUiState.Loading
-            try {
-                // Using hardcoded coordinates for Bengaluru as an example
-                val data = RetrofitInstance.api.getWeatherData(12.9716, 77.5946)
-                _weatherState.value = WeatherUiState.Success(data)
-            } catch (e: Exception) {
-                _weatherState.value = WeatherUiState.Error(e.message ?: "Unknown error")
-                
-                // Fallback to mock data for demonstration if API fails (since BASE_URL is likely placeholder)
-                _weatherState.value = WeatherUiState.Success(
-                    WeatherData(
-                        temperature = "26°C",
-                        condition = "Cloudy",
-                        humidity = "60%",
-                        precipitation = "5%",
-                        windSpeed = "10 km/h",
-                        soilMoisture = "45%"
-                    )
-                )
-            }
-        }
-    }
-}
-
+// UI STATE
 sealed class WeatherUiState {
     object Loading : WeatherUiState()
     data class Success(val data: WeatherData) : WeatherUiState()
     data class Error(val message: String) : WeatherUiState()
+}
+
+// SIMPLE UI MODEL
+data class WeatherData(
+    val temperature: String,
+    val condition: String,
+    val humidity: String,
+    val windSpeed: String,
+    val soilMoisture: String
+)
+
+class WeatherViewModel : ViewModel() {
+
+    var weatherState = mutableStateOf<WeatherUiState>(WeatherUiState.Loading)
+        private set
+
+    private val apiKey = "051926daa5c8c820910f6bb45a59350b"
+
+    fun fetchWeatherData(city: String = "Bengaluru") {
+        viewModelScope.launch {
+            weatherState.value = WeatherUiState.Loading
+            try {
+                val response = RetrofitInstance.api.getWeather(city, apiKey)
+
+                val data = WeatherData(
+                    temperature = "${response.main.temp}°C",
+                    condition = response.weather[0].description,
+                    humidity = "${response.main.humidity}%",
+                    windSpeed = "${response.wind.speed} km/h",
+                    soilMoisture = "45%" // Simulated soil moisture as most free APIs don't provide it
+                )
+
+                weatherState.value = WeatherUiState.Success(data)
+
+            } catch (e: Exception) {
+                weatherState.value = WeatherUiState.Error(e.message ?: "Error connecting to server")
+            }
+        }
+    }
 }

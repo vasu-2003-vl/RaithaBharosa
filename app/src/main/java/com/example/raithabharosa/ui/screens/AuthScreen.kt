@@ -34,19 +34,19 @@ fun AuthScreen(navController: NavController) {
     }
 
     var isLogin by remember { mutableStateOf(true) }
+    var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    // Mock database of users persisted in SharedPreferences
     val registeredUsers = remember {
         val users = mutableStateMapOf<String, String>()
         val savedUsers = sharedPreferences.getString("registered_users", "") ?: ""
         if (savedUsers.isNotEmpty()) {
             savedUsers.split(",").forEach {
                 val parts = it.split(":")
-                if (parts.size == 2) users[parts[0]] = parts[1]
+                if (parts.size >= 2) users[parts[0]] = parts[1]
             }
         }
         users
@@ -62,7 +62,6 @@ fun AuthScreen(navController: NavController) {
             .fillMaxSize()
             .background(Color(0xFFF7F7F7))
     ) {
-        // 🌄 TOP CURVED BACKGROUND
         Image(
             painter = painterResource(id = R.drawable.bg_login_top),
             contentDescription = null,
@@ -80,18 +79,16 @@ fun AuthScreen(navController: NavController) {
         ) {
             Spacer(modifier = Modifier.height(40.dp))
 
-            // 🔰 LOGO
             Image(
                 painter = painterResource(id = R.drawable.logo),
                 contentDescription = "App Logo",
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(90.dp)
                     .clip(RoundedCornerShape(15.dp))
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 🌱 TITLE
             Text(
                 "Raitha Bharosa",
                 style = MaterialTheme.typography.headlineMedium,
@@ -107,7 +104,6 @@ fun AuthScreen(navController: NavController) {
 
             Spacer(modifier = Modifier.height(30.dp))
 
-            // 📦 AUTH CARD
             Card(
                 shape = RoundedCornerShape(25.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -116,7 +112,6 @@ fun AuthScreen(navController: NavController) {
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
 
-                    // Toggle Login / Signup
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -173,7 +168,20 @@ fun AuthScreen(navController: NavController) {
                         )
                     }
 
-                    // Email Field
+                    if (!isLogin) {
+                        Text("Name", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            placeholder = { Text("Your name") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
                     Text("Email or Phone", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -188,16 +196,11 @@ fun AuthScreen(navController: NavController) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF2E7D32),
-                            unfocusedBorderColor = Color.LightGray
-                        )
+                        shape = RoundedCornerShape(12.dp)
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Password Field
                     Text("Password", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -219,47 +222,25 @@ fun AuthScreen(navController: NavController) {
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF2E7D32),
-                            unfocusedBorderColor = Color.LightGray
-                        )
+                        shape = RoundedCornerShape(12.dp)
                     )
 
-                    if (isLogin) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "Forgot Password?",
-                            color = Color(0xFF2E7D32),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .clickable { 
-                                    if (email.isBlank()) {
-                                        errorMessage = "Please enter your email to reset password"
-                                    } else {
-                                        Toast.makeText(context, "Password reset link sent to $email", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                        )
-                    }
+
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Action Button
                     Button(
                         onClick = {
-                            if (email.isBlank() || password.isBlank()) {
+                            if (email.isBlank() || password.isBlank() || (!isLogin && name.isBlank())) {
                                 errorMessage = "Please fill all fields"
                                 return@Button
                             }
 
                             if (isLogin) {
-                                // LOGIN LOGIC
                                 if (registeredUsers.containsKey(email)) {
                                     if (registeredUsers[email] == password) {
                                         sharedPreferences.edit().putBoolean("is_logged_in", true).apply()
+                                        sharedPreferences.edit().putString("current_user_email", email).apply()
                                         navController.navigate("home") {
                                             popUpTo("login") { inclusive = true }
                                         }
@@ -270,14 +251,14 @@ fun AuthScreen(navController: NavController) {
                                     errorMessage = "Account not found. Please sign up first."
                                 }
                             } else {
-                                // SIGN UP LOGIC
                                 if (registeredUsers.containsKey(email)) {
                                     errorMessage = "Account already exists. Please login."
                                 } else {
                                     registeredUsers[email] = password
                                     saveUsers()
-                                    // AUTO LOGIN AFTER SIGN UP
+                                    sharedPreferences.edit().putString("user_name_$email", name).apply()
                                     sharedPreferences.edit().putBoolean("is_logged_in", true).apply()
+                                    sharedPreferences.edit().putString("current_user_email", email).apply()
                                     navController.navigate("home") {
                                         popUpTo("login") { inclusive = true }
                                     }
@@ -301,17 +282,16 @@ fun AuthScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(16.dp))
                     
-                    // Security Text
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Shield, null, modifier = Modifier.size(16.dp), tint = Color.Gray)
+                        Icon(Icons.Default.Shield, null, modifier = Modifier.size(14.dp), tint = Color.Gray)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            "Secure and Encrypted",
-                            fontSize = 12.sp,
+                            "Your data is safe and secure",
+                            fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }

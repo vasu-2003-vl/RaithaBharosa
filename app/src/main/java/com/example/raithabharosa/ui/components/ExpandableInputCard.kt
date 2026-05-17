@@ -21,7 +21,7 @@ fun ExpandableInputCard(
     title: String,
     value: String,
     icon: ImageVector,
-    content: @Composable () -> Unit
+    content: @Composable (onClose: () -> Unit) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -62,7 +62,7 @@ fun ExpandableInputCard(
 
             if (expanded) {
                 Spacer(modifier = Modifier.height(12.dp))
-                content()
+                content { expanded = false }
             }
         }
     }

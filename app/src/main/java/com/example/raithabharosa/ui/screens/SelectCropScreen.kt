@@ -1,5 +1,6 @@
 package com.example.raithabharosa.ui.screens
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,23 +22,32 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.example.raithabharosa.R
+import com.example.raithabharosa.data.model.FarmData
+import com.example.raithabharosa.ui.viewmodel.FarmUiState
+import com.example.raithabharosa.ui.viewmodel.FarmViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectCropScreen(navController: NavController) {
+fun SelectCropScreen(navController: NavController, farmViewModel: FarmViewModel = viewModel()) {
+    val context = LocalContext.current
+    val farmState by farmViewModel.farmState
+
     val cropList = listOf(
         "Ragi" to R.drawable.ragi,
         "Paddy" to R.drawable.paddy,
         "Sugarcane" to R.drawable.sugarcane,
-        "Cotton" to R.drawable.ragi,
+        "Wheat" to R.drawable.wheat,
+        "Cotton" to R.drawable.cotton,
         "Maize" to R.drawable.paddy,
         "Groundnut" to R.drawable.sugarcane,
         "Sunflower" to R.drawable.ragi,
@@ -54,6 +64,13 @@ fun SelectCropScreen(navController: NavController) {
     var selectedCrop by remember { mutableStateOf("Ragi") }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchActive by remember { mutableStateOf(false) }
+
+    // Update selection when data loads from backend
+    LaunchedEffect(farmState) {
+        if (farmState is FarmUiState.Success) {
+            selectedCrop = (farmState as FarmUiState.Success).data.crop
+        }
+    }
 
     val filteredCrops = if (searchQuery.isEmpty()) {
         cropList
@@ -120,7 +137,18 @@ fun SelectCropScreen(navController: NavController) {
                 shadowElevation = 8.dp
             ) {
                 Button(
-                    onClick = { /* Manage Crops Action */ },
+                    onClick = {
+                        if (farmState is FarmUiState.Success) {
+                            val currentData = (farmState as FarmUiState.Success).data
+                            val newData = currentData.copy(crop = selectedCrop)
+                            farmViewModel.updateFarmData(newData) {
+                                Toast.makeText(context, "Crop preference updated!", Toast.LENGTH_SHORT).show()
+                                navController.navigate("input") {
+                                    popUpTo("home")
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
@@ -130,14 +158,14 @@ fun SelectCropScreen(navController: NavController) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            painter = painterResource(id = R.drawable.soil_health),
+                            imageVector = Icons.Default.Check,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                             tint = Color.White
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            "Manage My Crops",
+                            "Confirm Selection",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -146,23 +174,29 @@ fun SelectCropScreen(navController: NavController) {
             }
         }
     ) { paddingValues ->
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(Color.White),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(filteredCrops) { (name, imageRes) ->
-                CropGridItem(
-                    name = name,
-                    imageRes = imageRes,
-                    isSelected = selectedCrop == name,
-                    onClick = { selectedCrop = name }
-                )
+        if (farmState is FarmUiState.Loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color(0xFF1B5E20))
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(Color.White),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(filteredCrops) { (name, imageRes) ->
+                    CropGridItem(
+                        name = name,
+                        imageRes = imageRes,
+                        isSelected = selectedCrop == name,
+                        onClick = { selectedCrop = name }
+                    )
+                }
             }
         }
     }
